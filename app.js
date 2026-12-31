@@ -40,7 +40,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
   const smooth = t => t * t * t * (t * (t * 6 - 15) + 10), glide = t => smooth(Math.pow(t, .78)), running = {};
   const tween = (key, ms, fn, ease = glide) => new Promise(done => { running[key] = { t0: performance.now(), ms: calm ? 1 : ms, fn, ease, done }; kick(); });
-  const life = openfaceLife(() => kick()); let halted = calm; if (calm) life.still();
+  const life = openfaceLife(() => kick()); const halted = calm; if (calm) life.still();
   const moving = () => ready && !halted && !stage.inert && !document.hidden;
   let raf = 0, clock = 0, last = 0;
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
@@ -153,7 +153,7 @@
       const on = el.target === hovered, d = toScreen(el.at), path = [d, ...el.exit.slice().reverse()]; let total = 0; const len = path.slice(1).map((p, i) => { const l = Math.hypot(p[0] - path[i][0], p[1] - path[i][1]); total += l; return l; });
       let run = total * tags; ctx.beginPath(); ctx.moveTo(...d);        // the line grows from the place to its label
       for (let i = 0; i < len.length && run > 0; i++) { const f = Math.min(1, run / len[i]), a = path[i], b = path[i + 1]; ctx.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); run -= len[i]; }
-      ctx.globalAlpha = tags; ctx.strokeStyle = 'rgb(244 241 236/.75)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#231a15'; ctx.lineWidth = on ? 1.6 : 1.1; ctx.stroke();
+      ctx.globalAlpha = tags; ctx.strokeStyle = '#231a15'; ctx.lineWidth = on ? 1.6 : 1.1; ctx.stroke();
       ctx.beginPath(); ctx.arc(d[0], d[1], (on ? 6.5 : 4.5) * tags, 0, 7); ctx.fillStyle = on ? RED : '#231a15'; ctx.fill(); ctx.strokeStyle = '#f4f1ec'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
     }
   }
@@ -285,8 +285,7 @@
     if (e.key === 'Escape') active ? leave(true) : go(SITE); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1);
   });
 
-  const hold = $("#motion"), tell = () => { hold.setAttribute("aria-pressed", halted); hold.querySelector("span").textContent = halted ? "Play motion" : "Pause motion"; };
-  hold.addEventListener("click", () => { halted = !halted; tell(); kick(); }); document.addEventListener("visibilitychange", () => { life.run(moving()); kick(); }); tell();
+  document.addEventListener("visibilitychange", () => { life.run(moving()); kick(); });
 
   /* ---------- start ---------- */
   const SKY = '#c9c8bc', GROUND = '#968b85';

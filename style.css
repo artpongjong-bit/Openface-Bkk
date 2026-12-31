@@ -195,9 +195,3 @@ h1{font-size:clamp(32px,3.3vw,50px);letter-spacing:.13em}
 #stills:has(#thumbs[hidden]){grid-template:auto minmax(0,1fr)/minmax(0,3.2fr) minmax(200px,1fr);grid-template-areas:"head head" "pic where"}
 @media(max-width:860px){#stills:has(#thumbs[hidden]){grid-template:auto auto minmax(0,1fr)/minmax(0,1fr);grid-template-areas:"head" "pic" "where"}}
 
-#motion{position:absolute;left:var(--side);bottom:var(--side);transition:background .25s,color .25s,opacity .45s .3s,visibility 0s .3s}
-#motion:hover svg{transform:none}
-#motion .go,#motion[aria-pressed=true] .ii{display:none}
-#motion[aria-pressed=true] .go{display:inline}
-.inside #motion{opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
-@media(max-width:860px){#motion{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 62px);left:auto;right:var(--side);padding:0 10px}#motion span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}
