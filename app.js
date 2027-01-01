@@ -155,7 +155,7 @@
   }
   function leaders() {
     for (const el of labels.children) {
-      if (!el.exit) continue;
+      if (!el.exit || !el.w) continue;                 // no line for a hidden label
       const on = el.target === hovered, d = toScreen(el.at), path = [d, ...el.exit.slice().reverse()]; let total = 0; const len = path.slice(1).map((p, i) => { const l = Math.hypot(p[0] - path[i][0], p[1] - path[i][1]); total += l; return l; });
       let run = total * tags; ctx.beginPath(); ctx.moveTo(...d);        // the line grows from the place to its label
       for (let i = 0; i < len.length && run > 0; i++) { const f = Math.min(1, run / len[i]), a = path[i], b = path[i + 1]; ctx.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); run -= len[i]; }

@@ -198,3 +198,6 @@ h1{font-size:clamp(32px,3.3vw,50px);letter-spacing:.13em}
 
 /* the page ends where the visible screen ends, also when a browser bar covers part of it */
 @supports(height:100dvh){#stage{bottom:auto;height:100dvh}}
+
+/* the menu and the building itself open the parts, so the whole site stays clear of labels */
+.tag.floor{display:none}
