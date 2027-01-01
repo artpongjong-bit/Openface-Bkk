@@ -10,6 +10,7 @@
   /* ---------- the two isometric pictures: roof on and roof off ----------
      Both share the same frame, neighbours included. All positions are in pixels of these pictures; café and garden shapes were traced on an earlier roof-off picture and are moved into place here. */
   const PICS = { closed: 'assets/web/iso-closed.jpg', open: 'assets/web/iso-open.jpg' }, WIDE = 2688, TALL = 1520, FRAME = [WIDE, 1512];
+  const MORE = [{ src: 'assets/web/iso-above.webp', y: -1630, h: 1700 }, { src: 'assets/web/iso-below.webp', y: 1450, h: 1700 }];     // more of the neighbourhood for upright screens; the inner edges fade into the pictures
   const FIT = (() => { const a = .98996, b = -.00409, c = -.00446, d = .98735, e = 2.89, f = 25.1, D = a * d - b * c; return [d / D, -b / D, -c / D, a / D, (c * f - d * e) / D, (b * e - a * f) / D]; })();   // tracing → picture
   const settle = (p, level) => level > 1 ? [FIT[0] * p[0] + FIT[2] * p[1] + FIT[4], FIT[1] * p[0] + FIT[3] * p[1] + FIT[5]] : p;
   const corners = (x0, y0, x1, y1) => [[x0, y0], [x1, y1]];
@@ -98,8 +99,13 @@
     pen.imageSmoothingQuality = 'high';
     if (!filled()) { pen.setTransform(d, 0, 0, d, 0, 0); pen.globalAlpha = 1; const g = pen.createLinearGradient(0, y, 0, y + TALL * z); g.addColorStop(0, SKY); g.addColorStop(.35, SKY); g.addColorStop(.75, GROUND); pen.fillStyle = g; pen.fillRect(0, 0, W, H); }
     pen.save(); pen.setTransform(d * z, 0, 0, d * z, d * x, d * y); pen.beginPath(); pen.rect(0, 0, WIDE, TALL); pen.clip();
-    if (s.open < 1) lay(art.closed, 1); if (s.open > 0) lay(art.open, s.open); life.paint(pen, s.open); pen.restore();
-    if (!filled()) for (const [tint, a, b] of [[SKY, -2, TALL * .2], [GROUND, TALL + 2, TALL * .8]]) { const g = pen.createLinearGradient(0, y + a * z, 0, y + b * z); g.addColorStop(0, tint); g.addColorStop(1, tint + "00"); pen.setTransform(d, 0, 0, d, 0, 0); pen.globalAlpha = 1; pen.fillStyle = g; pen.fillRect(0, y + Math.min(a, b) * z, W, Math.abs(b - a) * z); }
+    if (s.open < 1) lay(art.closed, 1); if (s.open > 0) lay(art.open, s.open); if (filled()) life.paint(pen, s.open); pen.restore();
+    if (!filled()) {               // upright: the street goes on above and below, and melts into the background at the ends of the screen
+      const more = i => { const m = MORE[i]; if (m.im) { pen.globalAlpha = 1; pen.drawImage(m.im, 0, m.y, WIDE, m.h); } }, whole = MORE[0].im && MORE[1].im, top = whole ? MORE[0].y : 0, end = whole ? MORE[1].y + MORE[1].h : TALL;
+      pen.setTransform(d * z, 0, 0, d * z, d * x, d * y); more(1); life.paint(pen, s.open); more(0); pen.setTransform(d, 0, 0, d, 0, 0); pen.globalAlpha = 1;
+      const melt = (tint, a, b, k = 'ff') => { const g = pen.createLinearGradient(0, a, 0, b); g.addColorStop(0, tint + k); g.addColorStop(.5, tint + (k === 'ff' ? '8c' : '70')); g.addColorStop(1, tint + '00'); pen.fillStyle = g; pen.fillRect(0, Math.min(a, b), W, Math.abs(b - a)); };
+      melt(SKY, y + top * z - 1, y + (top + 300) * z); melt(GROUND, y + end * z + 1, y + (end - 300) * z); if (whole && s.focus < 1) { pen.globalAlpha = 1 - s.focus; melt(SKY, 0, H * .34, 'f2'); melt(GROUND, H, H * .72, 'f2'); pen.globalAlpha = 1; }
+    }
     if (veil > .003) {
       vtx.setTransform(1, 0, 0, 1, 0, 0); vtx.globalCompositeOperation = 'copy'; vtx.globalAlpha = 1; vtx.fillStyle = NIGHT; vtx.fillRect(0, 0, veilArt.width, veilArt.height); vtx.globalCompositeOperation = 'destination-out'; vtx.setTransform(1 / SOFT, 0, 0, 1 / SOFT, 0, 0);
       for (const [v, a] of spots) { vtx.globalAlpha = clamp(a, 0, 1); vtx.beginPath(); v.map(toScreen).forEach((p, i) => vtx[i ? 'lineTo' : 'moveTo'](...p)); vtx.fill(); }
@@ -290,12 +296,13 @@
   /* ---------- start ---------- */
   const SKY = '#c9c8bc', GROUND = '#968b85';
   function size() {
-    W = stage.clientWidth; H = stage.clientHeight; if (!W) return; dpr = Math.min(devicePixelRatio || 1, 2); for (const c of [canvas, over]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } veilArt.width = Math.ceil(W / SOFT); veilArt.height = Math.ceil(H / SOFT);
+    W = stage.clientWidth; H = stage.clientHeight; if (!W) return; dpr = Math.min(devicePixelRatio || 1, 2); for (const c of [canvas, over]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } veilArt.width = Math.ceil(W / SOFT); veilArt.height = Math.ceil(H / SOFT); if (!filled()) surround();
     if (running.cam) { running.cam.done(); delete running.cam; } s.cam = active ? roomView(active) : homeView(); if (tags > 0) arrange(); draw();
   }
   const fetchPic = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error(src)); im.src = src; });
+  const surround = () => Promise.all(MORE.map(m => m.im || (m.wait ||= fetchPic(m.src).then(im => { m.im = im; kick(); }, () => { m.wait = null; }))));        // fetched only where it can be seen
   stage.classList.add('quiet');
-  Promise.all([fetchPic(PICS.closed), fetchPic(PICS.open)]).then(([closed, open]) => {
+  Promise.all([fetchPic(PICS.closed), fetchPic(PICS.open), innerWidth <= innerHeight && surround()]).then(([closed, open]) => {
     art = { closed, open };
     paint(); size(); new ResizeObserver(size).observe(stage); ready = true; canvas.classList.add('on');
     const wanted = rooms.find(r => '#' + r.id === location.hash);

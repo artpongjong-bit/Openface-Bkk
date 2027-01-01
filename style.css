@@ -195,3 +195,6 @@ h1{font-size:clamp(32px,3.3vw,50px);letter-spacing:.13em}
 #stills:has(#thumbs[hidden]){grid-template:auto minmax(0,1fr)/minmax(0,3.2fr) minmax(200px,1fr);grid-template-areas:"head head" "pic where"}
 @media(max-width:860px){#stills:has(#thumbs[hidden]){grid-template:auto auto minmax(0,1fr)/minmax(0,1fr);grid-template-areas:"head" "pic" "where"}}
 
+
+/* the page ends where the visible screen ends, also when a browser bar covers part of it */
+@supports(height:100dvh){#stage{bottom:auto;height:100dvh}}
