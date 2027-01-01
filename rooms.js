@@ -39,7 +39,7 @@ window.OPENFACE_ROOMS = [
   },
   {
     id: 'hall', level: 2, name: 'Café hall',
-    shape: [[1040, 885], [1155, 825], [1300, 745], [1370, 800], [1385, 850], [1520, 960], [1290, 1075], [1180, 1000]], at: [1330, 870],
+    shape: [[1040, 885], [1155, 825], [1300, 745], [1370, 800], [1385, 850], [1520, 960], [1290, 1075], [1180, 1000]], at: [1330, 815],
     text: 'The main room sits under the full height of the roof, its white ceiling folding down between heavy timber beams. Square tables gather in fours around low dividers.',
     includes: 'Tables for four, tables for two, low storage dividers',
     materials: ['Polished concrete', 'Timber beams', 'Textured ceiling', 'Terrazzo tables'],

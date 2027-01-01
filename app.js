@@ -124,39 +124,50 @@
     ctx.translate(...e); ctx.rotate(Math.atan2(e[1] - f[1], e[0] - f[0])); trace([[14, 0], [-3, -8], [-3, 8]]); ctx.closePath(); ctx.fillStyle = RED; ctx.fill(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1;
   }
 
-  /* ---------- labels beside the picture, tied to their places by a dot and a line ---------- */
+  /* ---------- labels beside the picture, tied to their places by a dot and a line: lines only ever run level or upright ---------- */
   const rows = top => { const n = count(level), a = Math.ceil(n / 2); return Math.ceil((top ? a : n - a) / 2); };
+  const ROW = 42, GAP = 40;
+  function stack(set, allowed) {       // phone: rows of labels, each straight above or below its own dot, with no line running through another label
+    const n = set.length, deep = Math.min(Math.max(n, 1), 3), put = []; let best = { cost: Infinity, list: [] };
+    const clash = (a, b) => a.row === b.row ? a.x < b.x + b.el.w + 8 && b.x < a.x + a.el.w + 8 : (([far, near]) => far.el.dot[0] > near.x - 7 && far.el.dot[0] < near.x + near.el.w + 7)(a.row > b.row ? [a, b] : [b, a]);
+    (function next(i, cost) {
+      if (cost >= best.cost) return; if (i === n) { best = { cost, list: put.slice() }; return; }
+      const el = set[i], d = el.dot[0], lo = Math.max(12, d + 11 - el.w), hi = Math.max(lo, Math.min(W - 12 - el.w, d - 11)), mid = clamp(d - el.w / 2, lo, hi);
+      for (let row = 0; row < deep; row++) for (const x of [mid, lo, hi, mix(lo, hi, .2), mix(lo, hi, .4), mix(lo, hi, .6), mix(lo, hi, .8)]) {
+        const one = { el, row, x }; if (put.some(o => clash(one, o))) continue;
+        put.push(one); next(i + 1, cost + row * 30 + (row >= allowed ? 1000 : 0) + Math.abs(x + el.w / 2 - d)); put.pop();
+      }
+    })(0, 0);
+    return best;
+  }
   function arrange() {
-    const els = [...labels.children]; if (!els.length || !W) return;
+    const els = [...labels.children].filter(el => el.offsetWidth); labels.style.transform = ''; if (!els.length || !W) return;
     const keep = [s.cam, s.px, s.py]; s.cam = homeView(); s.px = s.py = 0; aim();                                   // lay out for the resting view
     for (const el of els) { el.dot = toScreen(el.at); el.w = el.offsetWidth; el.h = el.offsetHeight; }
     const put = (el, x, y, exit) => { el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; el.exit = exit; };
-    if (level === SITE) els.forEach((el, i) => { const up = small() ? (i === 2 ? 62 : el.target.lead || 40) : el.target.lead || 86, x = clamp(el.dot[0] - el.w / 2, 10, W - el.w - 10), y = el.dot[1] - up - el.h; put(el, x, y, [[el.dot[0], y + el.h]]); });
-    else if (small()) {                            // phone: rows above and rows below the picture
-      const gap = 26, half = (W - 24 - gap) / 2, list = els.sort((a, b) => a.dot[1] - b.dot[1]), n = Math.ceil(list.length / 2), top = $('#home').offsetTop + $('#home').offsetHeight + 12;
-      [list.slice(0, n), list.slice(n)].forEach((set, below) => {
-        const R = Math.ceil(set.length / 2), y0 = below ? $('#levels').offsetTop - 12 - R * 42 : top, order = set.sort((a, b) => a.dot[0] - b.dot[0]), line = [];     // nearest row takes the outermost places, so no lines cross
-        while (order.length) { const a = order.shift(), b = order.pop(); line.unshift(b ? [a, b] : [a]); }
-        line.forEach((pair, r) => pair.forEach((el, c) => {
-          const y = y0 + (below ? R - 1 - r : r) * 42, L = pair.length === 1 ? el.dot[0] < W / 2 : c === 0, x = L ? 12 + half - el.w : 12 + half + gap;
-          if (r === 0 && R > 1) { const gx = W / 2 + (L ? -5 : 5); put(el, x, y, [[L ? x + el.w : x, y + el.h / 2], [gx, y + el.h / 2], [gx, below ? y0 - 6 : y0 + R * 42]]); } else put(el, x, y, [[x + el.w / 2, below ? y : y + el.h]]);
-        }));
-      });
-    } else {
+    if (small()) {                                 // phone: rows above and rows below the picture, upright lines
+      const top = $('#home').offsetTop + $('#home').offsetHeight + 12, floor = $('#levels').offsetTop - 12, list = els.sort((a, b) => a.dot[1] - b.dot[1]), n = list.length; let best = null;
+      for (let cut = Math.max(0, n - 4); cut <= Math.min(4, n); cut++) { const up = stack(list.slice(0, cut), rows(true)), down = stack(list.slice(cut), rows(false)), cost = up.cost + down.cost + Math.abs(cut - Math.ceil(n / 2)) * 60; if (!best || cost < best.cost) best = { cost, up, down }; }
+      const last = Math.max(rows(true), ...best.up.list.map(o => o.row + 1)) - 1, first = floor - Math.max(rows(false), ...best.down.list.map(o => o.row + 1)) * ROW;
+      for (const { el, row, x } of best.up.list) { const y = top + (last - row) * ROW; put(el, x, y, [[el.dot[0], y + el.h]]); }
+      for (const { el, row, x } of best.down.list) { const y = first + row * ROW; put(el, x, y, [[el.dot[0], y]]); }
+    } else {                                       // wide screen: a column on each side, level lines
       const xs = LEVEL[level].fit.map(p => toScreen(p)[0]), left = Math.min(...xs), right = Math.max(...xs), list = els.sort((a, b) => a.dot[0] - b.dot[0]), n = list.length > 1 ? Math.ceil(list.length / 2) : 0, side = $('#home').offsetLeft;
       [list.slice(0, n), list.slice(n)].forEach((set, r) => {
         if (!set.length) return; set.sort((a, b) => a.dot[1] - b.dot[1]); const wide = Math.max(...set.map(el => el.w)), x = r ? Math.min(right + 18, $('#levels').offsetLeft - 18 - wide) : Math.max(left - 18, side + wide);
-        const lo = r ? 40 : $('#home').offsetTop + $('#home').offsetHeight + 24, hi = H - 90, ys = set.map(el => el.dot[1] - el.h / 2), space = 50;
-        ys[0] = Math.max(ys[0], lo); for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + space); for (let i = ys.length - 1, m = hi; i >= 0; i--, m -= space) ys[i] = Math.min(ys[i], m);
-        set.forEach((el, i) => put(el, r ? x : x - el.w, ys[i], [[x, ys[i] + el.h / 2], [x + (r ? -18 : 18), ys[i] + el.h / 2]]));
+        const back = $("#up").getBoundingClientRect(), lo = r ? 40 : x - wide > back.right + 12 ? back.top - 4 : back.bottom + 10, hi = H - 90, ys = set.map(el => el.dot[1] - el.h / 2);
+        ys[0] = Math.max(ys[0], lo); for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + GAP); for (let i = ys.length - 1, m = hi; i >= 0; i--, m -= GAP) ys[i] = Math.min(ys[i], m);
+        set.forEach((el, i) => { const y = ys[i] + el.h / 2; put(el, r ? x : x - el.w, ys[i], Math.abs(y - el.dot[1]) < 1 ? [[x, el.dot[1]]] : [[x, y], [el.dot[0], y]]); });      // no room beside its dot: level first, then straight up or down
       });
     }
     [s.cam, s.px, s.py] = keep; aim();
   }
   function leaders() {
+    const one = [...labels.children].find(el => el.exit && el.w); if (!one) return;
+    const now = toScreen(one.at), dx = now[0] - one.dot[0], dy = now[1] - one.dot[1]; labels.style.transform = `translate(${dx}px,${dy}px)`;      // labels drift with the picture, so the lines stay straight
     for (const el of labels.children) {
-      if (!el.exit || !el.w) continue;                 // no line for a hidden label
-      const on = el.target === hovered, d = toScreen(el.at), path = [d, ...el.exit.slice().reverse()]; let total = 0; const len = path.slice(1).map((p, i) => { const l = Math.hypot(p[0] - path[i][0], p[1] - path[i][1]); total += l; return l; });
+      if (!el.exit || !el.w) continue;
+      const on = el.target === hovered, d = toScreen(el.at), path = [d, ...el.exit.map(p => [p[0] + dx, p[1] + dy]).reverse()]; let total = 0; const len = path.slice(1).map((p, i) => { const l = Math.hypot(p[0] - path[i][0], p[1] - path[i][1]); total += l; return l; });
       let run = total * tags; ctx.beginPath(); ctx.moveTo(...d);        // the line grows from the place to its label
       for (let i = 0; i < len.length && run > 0; i++) { const f = Math.min(1, run / len[i]), a = path[i], b = path[i + 1]; ctx.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); run -= len[i]; }
       ctx.globalAlpha = tags; ctx.strokeStyle = '#231a15'; ctx.lineWidth = on ? 1.6 : 1.1; ctx.stroke();
